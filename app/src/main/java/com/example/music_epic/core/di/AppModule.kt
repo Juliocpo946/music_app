@@ -3,44 +3,46 @@ package com.example.music_epic.core.di
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.music_epic.core.network.ApiClient
 import com.example.music_epic.core.util.Constants
+import com.example.music_epic.features.home.data.remote.HomeApi
+import com.example.music_epic.features.home.data.repository.HomeRepositoryImpl
+import com.example.music_epic.features.home.domain.repository.HomeRepository
 import com.example.music_epic.features.splash.data.remote.SplashApi
+import com.example.music_epic.features.splash.data.repository.SplashRepositoryImpl
 import com.example.music_epic.features.splash.domain.repository.SplashRepository
-import com.example.music_epic.features.splash.data.repository.SplashRepositoryImpl // Asegúrate de crear este archivo
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
 import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
 
+    // 1. ApiClient (Centraliza Retrofit)
     @Provides
     @Singleton
-    fun provideRetrofit(): Retrofit {
-        return Retrofit.Builder()
-            .baseUrl(Constants.DEEZER_BASE_URL)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
+    fun provideApiClient(): ApiClient {
+        return ApiClient()
     }
 
-    @Provides
-    @Singleton
-    fun provideSplashApi(retrofit: Retrofit): SplashApi {
-        return retrofit.create(SplashApi::class.java)
-    }
-
+    // 2. SharedPreferences (Para guardar/leer datos locales)
     @Provides
     @Singleton
     fun provideSharedPreferences(app: Application): SharedPreferences {
         return app.getSharedPreferences(Constants.PREFERENCES_NAME, Context.MODE_PRIVATE)
     }
 
-    // Aquí inyectamos la implementación real del repositorio
+    // --- FEATURE: SPLASH / ONBOARDING ---
+
+    @Provides
+    @Singleton
+    fun provideSplashApi(apiClient: ApiClient): SplashApi {
+        return apiClient.createService(SplashApi::class.java)
+    }
+
     @Provides
     @Singleton
     fun provideSplashRepository(
@@ -48,5 +50,23 @@ object AppModule {
         prefs: SharedPreferences
     ): SplashRepository {
         return SplashRepositoryImpl(api, prefs)
+    }
+
+    // --- FEATURE: HOME ---
+
+    @Provides
+    @Singleton
+    fun provideHomeApi(apiClient: ApiClient): HomeApi {
+        return apiClient.createService(HomeApi::class.java)
+    }
+
+    // CORRECCIÓN AQUÍ: Ahora pasamos 'prefs' también
+    @Provides
+    @Singleton
+    fun provideHomeRepository(
+        api: HomeApi,
+        prefs: SharedPreferences // <--- Faltaba esto
+    ): HomeRepository {
+        return HomeRepositoryImpl(api, prefs) // <--- Se lo pasamos al constructor
     }
 }

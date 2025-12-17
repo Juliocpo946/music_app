@@ -11,88 +11,128 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.navigation.NavController
-import com.example.music_epic.shared.components.AlbumCard
-import com.example.music_epic.shared.components.ArtistCircle
-import com.example.music_epic.shared.components.SectionTitle
-import com.example.music_epic.shared.components.SongListItem
+import com.example.music_epic.shared.components.* // Tus componentes compartidos
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
-    navController: NavController,
+    onNavigateToAlbum: (String) -> Unit,
+    onNavigateToPlayer: (String) -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
 
     Scaffold(
-        // Aquí podrías agregar una BottomBar si la tuvieras definida
-    ) { paddingValues ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            // 1. Header "Podría gustarte"
-            item {
-                Text(
-                    text = "¡Hola! Podría gustarte...",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(16.dp)
-                )
+        containerColor = MaterialTheme.colorScheme.background
+    ) { padding ->
+        if (state.isLoading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
-
-            // 2. Carrusel: Artistas del Momento
-            item {
-                SectionTitle(title = "Artistas del Momento")
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(state.topArtists) { artist ->
-                        ArtistCircle(
-                            name = artist.title,
-                            imageUrl = artist.imageUrl,
-                            onClick = { /* Navegar a detalle de artista */ }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+                contentPadding = PaddingValues(bottom = 80.dp)
+            ) {
+                // 1. HEADER (Nombre Real)
+                item {
+                    Column(modifier = Modifier.padding(top = 24.dp, start = 16.dp, end = 16.dp)) {
+                        Text(
+                            text = "Hola, ${state.userName}", // Aquí se verá el nombre real
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
-            }
 
-            // 3. Carrusel: Nuevos Lanzamientos (Cuadrados)
-            item {
-                SectionTitle(title = "Nuevos Lanzamientos")
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(state.newReleases) { album ->
-                        AlbumCard(
-                            title = album.title,
-                            artist = album.subtitle,
-                            imageUrl = album.imageUrl,
-                            onClick = { /* Navegar a detalle de album */ }
-                        )
+                // 2. NUEVOS LANZAMIENTOS
+                item {
+                    SectionTitle(title = "Nuevos Lanzamientos")
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(state.newReleases) { album ->
+                            AlbumCard(
+                                title = album.title,
+                                artist = album.artistName,
+                                imageUrl = album.coverUrl,
+                                onClick = { onNavigateToAlbum(album.id) }
+                            )
+                        }
+                    }
+                }
+
+                // 3. PODRÍA GUSTARTE (Recomendaciones basadas en sus géneros)
+                if (state.recommendations.isNotEmpty()) {
+                    item {
+                        SectionTitle(title = "Podría gustarte")
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(state.recommendations) { album ->
+                                AlbumCard(
+                                    title = album.title,
+                                    artist = album.artistName,
+                                    imageUrl = album.coverUrl,
+                                    onClick = { onNavigateToAlbum(album.id) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 4. ÉXITOS DEL MOMENTO
+                item {
+                    SectionTitle(title = "Éxitos del Momento")
+                }
+                items(state.topTracks) { track ->
+                    SongListItem(
+                        title = track.title,
+                        artist = track.artistName,
+                        imageUrl = track.coverUrl,
+                        onClick = { onNavigateToPlayer(track.id) },
+                        onMoreClick = { }
+                    )
+                }
+
+                // 5. ARTISTAS
+                item {
+                    SectionTitle(title = "Artistas del Momento")
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        items(state.topArtists) { artist ->
+                            ArtistCircle(
+                                name = artist.name,
+                                imageUrl = artist.imageUrl,
+                                onClick = { }
+                            )
+                        }
+                    }
+                }
+
+                // 6. GÉNEROS
+                item {
+                    SectionTitle(title = "Explorar Géneros")
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        state.genres.forEach { genreName ->
+                            GenreChip(name = genreName, onClick = {})
+                        }
                     }
                 }
             }
-
-            // 4. Lista Vertical: Éxitos (Con botón de 3 puntos)
-            item {
-                SectionTitle(title = "Éxitos Globales")
-            }
-            items(state.hits) { song ->
-                SongListItem(
-                    title = song.title,
-                    artist = song.subtitle,
-                    imageUrl = song.imageUrl,
-                    onClick = { /* Reproducir canción */ },
-                    onMoreClick = { /* Mostrar menú opciones */ }
-                )
-            }
-
-            // Espacio al final para que no tape el contenido
-            item { Spacer(modifier = Modifier.height(80.dp)) }
         }
     }
 }
